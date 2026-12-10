@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:signals/signals.dart' show signal;
-import 'package:signals_flutter/signals_flutter.dart';
+import 'package:signals_flutter/signals_flutter.dart' show Watch;
 import '../../../Core/di/service_locator.dart';
 import '../../../Core/api/http_manager.dart';
 
