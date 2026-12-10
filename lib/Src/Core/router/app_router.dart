@@ -1,0 +1,77 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import '../../Features/auth/presentation/login_page.dart';
+import '../../Features/dashboard/presentation/dashboard_page.dart';
+import '../../Features/onboarding/presentation/onboarding_page.dart';
+import '../../Features/workspace/presentation/app_shell.dart';
+import '../auth/auth_repository.dart';
+import '../auth/session.dart';
+
+class AppRouter {
+  AppRouter(this._auth) {
+    router = GoRouter(
+      initialLocation: '/login',
+      refreshListenable: _refresh,
+      redirect: (context, state) async {
+        if (!_restored) {
+          _restored = true;
+          try { _session = await _auth.restore(); } catch (_) { _session = null; }
+        }
+        final isLogin = state.matchedLocation == '/login';
+        if (_session == null && !isLogin) return '/login?from=${Uri.encodeComponent(state.uri.toString())}';
+        if (_session != null && isLogin) return _session!.companyId == null ? '/onboarding' : '/dashboard';
+        if (_session != null && _session!.companyId == null && state.matchedLocation != '/onboarding') return '/onboarding';
+        return null;
+      },
+      routes: [
+        GoRoute(path: '/login', builder: (context, state) => LoginPage(onLogin: (session) { _session = session; _refresh.notifyListeners(); })),
+        GoRoute(path: '/onboarding', builder: (context, state) => OnboardingPage(onCreated: (session) {
+          _session = session;
+          _refresh.notifyListeners();
+          router.go('/dashboard');
+        })),
+        ShellRoute(
+          builder: (context, state, child) => AppShell(path: state.matchedLocation, child: child, onLogout: _logout),
+          routes: [
+            GoRoute(path: '/dashboard', builder: (context, state) => const DashboardPage()),
+            GoRoute(path: '/agenda', builder: (context, state) => const ModulePage(title: 'Agenda', subtitle: 'Agendamentos e atendimentos', icon: Icons.calendar_month_outlined)),
+            GoRoute(path: '/caixa', builder: (context, state) => const ModulePage(title: 'Meu caixa', subtitle: 'Entradas, despesas e recebíveis', icon: Icons.account_balance_wallet_outlined)),
+            GoRoute(path: '/notas', builder: (context, state) => const ModulePage(title: 'Notas fiscais', subtitle: 'Emissão disponível após habilitação fiscal', icon: Icons.receipt_long_outlined)),
+            GoRoute(path: '/agentes', builder: (context, state) => const ModulePage(title: 'Central de agentes', subtitle: 'Automações determinísticas e aprovações', icon: Icons.auto_awesome_outlined)),
+            GoRoute(path: '/clientes', builder: (context, state) => const ModulePage(title: 'Clientes', subtitle: 'Cadastro e histórico da empresa', icon: Icons.people_outline)),
+            GoRoute(path: '/ajuda', builder: (context, state) => const ModulePage(title: 'Central de ajuda', subtitle: 'Orientações por segmento e versão', icon: Icons.help_outline)),
+            GoRoute(path: '/assinatura', builder: (context, state) => const ModulePage(title: 'Assinatura', subtitle: 'Plano, vigência e cobranças', icon: Icons.credit_card_outlined)),
+          ],
+        ),
+      ],
+    );
+  }
+
+  final AuthRepository _auth;
+  final _refresh = ChangeNotifier();
+  bool _restored = false;
+  Session? _session;
+  late final GoRouter router;
+
+  Future<void> _logout() async {
+    try { await _auth.logout(); } finally { _session = null; _refresh.notifyListeners(); router.go('/login'); }
+  }
+}
+
+class ModulePage extends StatelessWidget {
+  const ModulePage({required this.title, required this.subtitle, required this.icon, super.key});
+  final String title;
+  final String subtitle;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 6), Text(subtitle),
+          const SizedBox(height: 24),
+          Card(child: Padding(padding: const EdgeInsets.all(24), child: Row(children: [Icon(icon, size: 32), const SizedBox(width: 16), const Expanded(child: Text('O módulo aparece no mapa inicial. A conexão funcional será habilitada conforme os contratos e permissões do backend forem publicados.'))]))),
+        ]),
+      );
+}

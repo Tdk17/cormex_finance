@@ -1,0 +1,9 @@
+{
+  "name": "CormeX Finance Pay",
+  "short_name": "CormeX Pay",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F5F7F4",
+  "theme_color": "#101410",
+  "description": "Gestão financeira e operacional da sua empresa."
+}
