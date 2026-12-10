@@ -27,8 +27,10 @@ class HttpManager {
     return _post(path, body);
   }
 
-  Future<Map<String, dynamic>> postFunction(String endpoint, [Map<String, dynamic> body = const {}]) =>
-      _post('functions/$endpoint', body);
+  Future<Map<String, dynamic>> postFunction(String endpoint, [Map<String, dynamic> body = const {}]) async {
+    if (_csrfToken == null) await prepareCsrf();
+    return _post('functions/$endpoint', body);
+  }
 
   Future<Map<String, dynamic>> _post(String path, Map<String, dynamic> body) async {
     final response = await _dio.post<Map<String, dynamic>>(
