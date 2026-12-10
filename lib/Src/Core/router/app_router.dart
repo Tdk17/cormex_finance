@@ -27,13 +27,14 @@ class AppRouter {
         }
         const publicRoutes = {'/login', '/cadastro', '/recuperar'};
         final location = state.matchedLocation;
+        final onboardingRoute = OnboardingPage.routePaths.contains(location);
         if (_session == null && !publicRoutes.contains(location)) {
           return '/login?from=${Uri.encodeComponent(state.uri.toString())}';
         }
         if (_session != null && publicRoutes.contains(location)) {
-          return _session!.companyId == null ? '/onboarding' : '/dashboard';
+          return _session!.companyId == null ? OnboardingPage.routePaths.first : '/dashboard';
         }
-        if (_session != null && _session!.companyId == null && location != '/onboarding') return '/onboarding';
+        if (_session != null && _session!.companyId == null && !onboardingRoute && location != '/onboarding') return OnboardingPage.routePaths.first;
         return null;
       },
       routes: [
@@ -46,14 +47,20 @@ class AppRouter {
         ),
         GoRoute(path: '/cadastro', builder: (context, state) => const RegistrationPage()),
         GoRoute(path: '/recuperar', builder: (context, state) => const RecoveryPage()),
-        GoRoute(
-          path: '/onboarding',
-          builder: (context, state) => OnboardingPage(onCreated: (session) {
-            _session = session;
-            _refresh.notifyListeners();
-            router.go('/dashboard');
-          }),
-        ),
+        GoRoute(path: '/onboarding', redirect: (context, state) => OnboardingPage.routePaths.first),
+        for (var step = 0; step < OnboardingPage.routePaths.length; step++)
+          GoRoute(
+            path: OnboardingPage.routePaths[step],
+            builder: (context, state) => OnboardingPage(
+              initialStep: step,
+              draft: state.extra is OnboardingDraft ? state.extra as OnboardingDraft : null,
+              onCreated: (session) {
+                _session = session;
+                _refresh.notifyListeners();
+                router.go('/dashboard');
+              },
+            ),
+          ),
         ShellRoute(
           builder: (context, state, child) => AppShell(path: state.matchedLocation, child: child, onLogout: _logout),
           routes: [

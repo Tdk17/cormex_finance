@@ -1,69 +1,165 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import '../../../App/app_theme.dart';
 import '../../../Core/api/endpoints.dart';
 import '../../../Core/api/http_manager.dart';
+import '../../../Core/auth/auth_repository.dart';
 import '../../../Core/auth/session.dart';
 import '../../../Core/di/service_locator.dart';
 
+class OnboardingDraft {
+  String name = '', taxId = '', legalName = '', postalCode = '', municipality = '';
+  String segment = 'beleza', hiringModel = 'por_servico', billingMode = 'servico', billingPeriod = 'mensal';
+  String defaultAmount = '', fiscalRegime = 'nao_sei', demoClient = '', demoService = '', demoValue = '';
+  final Set<String> secondaryActivities = {};
+  bool fiscalEnabled = false;
+
+  Map<String, dynamic> toApi() {
+    final parsed = double.tryParse(defaultAmount.replaceAll('.', '').replaceAll(',', '.'));
+    return {
+      'name': name.trim(), 'segment': segment, 'taxId': _digits(taxId), 'legalName': legalName.trim(),
+      'postalCode': _digits(postalCode), 'municipality': municipality.trim(), 'hiringModel': hiringModel,
+      'billingMode': billingMode, 'billingPeriod': billingPeriod,
+      'defaultAmountCents': parsed == null ? 0 : (parsed * 100).round(),
+      'fiscalRegime': fiscalRegime, 'fiscalSetupRequested': fiscalEnabled,
+      'secondaryActivities': secondaryActivities.toList(),
+    };
+  }
+  static String _digits(String value) => value.replaceAll(RegExp(r'\D'), '');
+}
+
 class OnboardingPage extends StatefulWidget {
-  const OnboardingPage({required this.onCreated, super.key});
+  const OnboardingPage({required this.onCreated, this.initialStep = 0, this.draft, super.key});
   final ValueChanged<Session> onCreated;
+  final int initialStep;
+  final OnboardingDraft? draft;
+  static const routePaths = ['/onboarding/empresa', '/onboarding/atividade', '/onboarding/cobranca', '/onboarding/fiscal', '/onboarding/primeiro-registro'];
 
   @override
   State<OnboardingPage> createState() => _OnboardingPageState();
 }
 
 class _OnboardingPageState extends State<OnboardingPage> {
-  final _name = TextEditingController();
-  String _segment = 'beleza';
+  late final OnboardingDraft _draft = widget.draft ?? OnboardingDraft();
+  late final int _step = widget.initialStep.clamp(0, 4).toInt();
+  final _formKey = GlobalKey<FormState>();
+  final Map<String, TextEditingController> _fields = {};
   bool _saving = false;
   String? _error;
+  static const _titles = ['Sua empresa', 'Sua atividade', 'Como você recebe', 'Configuração fiscal', 'Seu primeiro registro'];
+  static const _subtitles = ['Conte para a gente o básico. Você pode completar os dados depois.', 'Escolha um modelo que combine com seu trabalho.', 'Defina como costuma cobrar pelos seus serviços.', 'Configure a parte fiscal ou deixe para revisar com seu contador.', 'Confira uma prévia segura antes de abrir seu espaço de trabalho.'];
 
   @override
-  void dispose() { _name.dispose(); super.dispose(); }
+  void initState() {
+    super.initState();
+    for (final entry in {
+      'name': _draft.name, 'taxId': _draft.taxId, 'legalName': _draft.legalName, 'postalCode': _draft.postalCode,
+      'municipality': _draft.municipality, 'defaultAmount': _draft.defaultAmount, 'demoClient': _draft.demoClient,
+      'demoService': _draft.demoService, 'demoValue': _draft.demoValue,
+    }.entries) { _fields[entry.key] = TextEditingController(text: entry.value); }
+  }
+
+  @override
+  void dispose() { for (final field in _fields.values) { field.dispose(); } super.dispose(); }
+  TextEditingController _field(String key) => _fields[key]!;
+
+  void _read() {
+    _draft.name = _field('name').text; _draft.taxId = _field('taxId').text; _draft.legalName = _field('legalName').text;
+    _draft.postalCode = _field('postalCode').text; _draft.municipality = _field('municipality').text;
+    _draft.defaultAmount = _field('defaultAmount').text; _draft.demoClient = _field('demoClient').text;
+    _draft.demoService = _field('demoService').text; _draft.demoValue = _field('demoValue').text;
+  }
+
+  void _next() {
+    if (_step == 0 && !(_formKey.currentState?.validate() ?? false)) return;
+    _read();
+    if (_step < 4) { context.go(OnboardingPage.routePaths[_step + 1], extra: _draft); } else { _create(); }
+  }
+  void _back() { _read(); if (_step > 0) context.go(OnboardingPage.routePaths[_step - 1], extra: _draft); }
+
+  Future<void> _create() async {
+    if (_saving) return;
+    setState(() { _saving = true; _error = null; });
+    try {
+      await sl<HttpManager>().postFunction(Endpoints.onboardingCreate, _draft.toApi());
+      final session = await sl<AuthRepository>().restore();
+      if (session == null || session.companyId == null) throw StateError('Sessão da empresa ainda não atualizada.');
+      widget.onCreated(session);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Não foi possível concluir. Seus dados continuam nesta etapa; tente novamente.');
+    } finally { if (mounted) setState(() => _saving = false); }
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Configurar empresa')),
-        body: Center(child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 620),
-          child: Card(child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Vamos preparar seu espaço', style: Theme.of(context).textTheme.headlineSmall),
-              const SizedBox(height: 8),
-              const Text('Escolha um modelo inicial. Ele pode ser alterado sem apagar seu histórico.'),
-              const SizedBox(height: 20),
-              TextField(controller: _name, decoration: const InputDecoration(labelText: 'Nome da empresa')),
-              const SizedBox(height: 14),
-              DropdownButtonFormField<String>(
-                value: _segment,
-                decoration: const InputDecoration(labelText: 'Atividade'),
-                items: const [
-                  DropdownMenuItem(value: 'beleza', child: Text('Beleza')),
-                  DropdownMenuItem(value: 'barbearia', child: Text('Barbearia')),
-                  DropdownMenuItem(value: 'jardinagem', child: Text('Jardinagem')),
-                  DropdownMenuItem(value: 'construcao', child: Text('Construção')),
-                ],
-                onChanged: (value) { if (value != null) setState(() => _segment = value); },
-              ),
-              if (_error != null) ...[const SizedBox(height: 12), Text(_error!, style: const TextStyle(color: Color(0xFFB42318)))],
-              const SizedBox(height: 20),
-              SizedBox(width: double.infinity, child: FilledButton(onPressed: _saving ? null : _create, child: Text(_saving ? 'Salvando…' : 'Continuar'))),
-              const SizedBox(height: 8),
-              const Text('A empresa só será criada após confirmação do backend.', style: TextStyle(fontSize: 12)),
-            ]),
-          )),
-        )),
+        backgroundColor: AppTheme.canvas,
+        body: SafeArea(child: Center(child: SingleChildScrollView(padding: const EdgeInsets.all(20), child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Row(children: [Icon(Icons.account_balance_wallet_rounded, color: AppTheme.moss, size: 28), SizedBox(width: 10), Text('CormeX Finance Pay', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700))]),
+            const SizedBox(height: 28),
+            Text('CONFIGURAÇÃO INICIAL  •  ${_step + 1} DE 5', style: const TextStyle(fontSize: 11, letterSpacing: 1.1, fontWeight: FontWeight.w700, color: AppTheme.moss)),
+            const SizedBox(height: 10), ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: (_step + 1) / 5, minHeight: 7, backgroundColor: AppTheme.border, color: AppTheme.moss)),
+            const SizedBox(height: 22),
+            Card(child: Padding(padding: const EdgeInsets.all(24), child: Form(key: _formKey, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(_titles[_step], style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 6), Text(_subtitles[_step], style: const TextStyle(color: Color(0xFF5C665D), height: 1.45)), const SizedBox(height: 22),
+              _content(),
+              if (_error != null) ...[const SizedBox(height: 16), _InfoBox(text: _error!, error: true)],
+              const SizedBox(height: 22),
+              Row(children: [if (_step > 0) OutlinedButton.icon(onPressed: _saving ? null : _back, icon: const Icon(Icons.arrow_back), label: const Text('Voltar')), const Spacer(), FilledButton.icon(onPressed: _saving ? null : _next, icon: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : Icon(_step == 4 ? Icons.check_rounded : Icons.arrow_forward_rounded), label: Text(_saving ? 'Salvando…' : _step == 4 ? 'Concluir configuração' : 'Continuar'))]),
+            ])))),
+            const SizedBox(height: 14), const Text('O onboarding não emite notas nem cria cobranças reais. A emissão fiscal fica bloqueada até validar conexão e autorização.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Color(0xFF687269), height: 1.5)),
+          ]),
+        )))),
       );
 
-  Future<void> _create() async {
-    if (_name.text.trim().isEmpty || _saving) { setState(() => _error = 'Informe o nome da empresa.'); return; }
-    setState(() { _saving = true; _error = null; });
-    try {
-      final data = await sl<HttpManager>().postFunction(Endpoints.onboardingCreate, {'name': _name.text.trim(), 'segment': _segment});
-      widget.onCreated(Session(userId: '', companyId: data['companyId']?.toString(), companyName: data['companyName']?.toString()));
-    } catch (_) {
-      setState(() => _error = 'Não foi possível salvar. Tente novamente.');
-    } finally { if (mounted) setState(() => _saving = false); }
-  }
+  Widget _content() => switch (_step) { 0 => _company(), 1 => _activity(), 2 => _billing(), 3 => _fiscal(), _ => _demo() };
+
+  Widget _company() => Column(children: [
+    TextFormField(controller: _field('name'), textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Nome da empresa *', prefixIcon: Icon(Icons.business_outlined)), validator: (v) => v == null || v.trim().length < 2 ? 'Informe o nome da empresa.' : null),
+    const SizedBox(height: 14), TextFormField(controller: _field('taxId'), keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'CNPJ', hintText: 'Opcional nesta etapa', prefixIcon: Icon(Icons.badge_outlined)), validator: (v) { final n = (v ?? '').replaceAll(RegExp(r'\D'), ''); return n.isNotEmpty && n.length != 14 ? 'Informe o CNPJ com 14 dígitos.' : null; }),
+    const SizedBox(height: 14), TextFormField(controller: _field('legalName'), textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Razão social', prefixIcon: Icon(Icons.article_outlined))),
+    const SizedBox(height: 14), Row(children: [Expanded(child: TextFormField(controller: _field('postalCode'), keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'CEP', prefixIcon: Icon(Icons.markunread_mailbox_outlined)))), const SizedBox(width: 12), Expanded(flex: 2, child: TextFormField(controller: _field('municipality'), textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Município *', prefixIcon: Icon(Icons.location_city_outlined)), validator: (v) => v == null || v.trim().length < 2 ? 'Informe o município.' : null))]),
+  ]);
+
+  Widget _activity() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    DropdownButtonFormField<String>(initialValue: _draft.segment, decoration: const InputDecoration(labelText: 'Segmento principal'), items: const [DropdownMenuItem(value: 'beleza', child: Text('Beleza e estética')), DropdownMenuItem(value: 'barbearia', child: Text('Barbearia')), DropdownMenuItem(value: 'jardinagem', child: Text('Jardinagem e paisagismo')), DropdownMenuItem(value: 'construcao', child: Text('Construção e serviços'))], onChanged: (v) { if (v != null) _draft.segment = v; }),
+    const SizedBox(height: 16), DropdownButtonFormField<String>(initialValue: _draft.hiringModel, decoration: const InputDecoration(labelText: 'Modelo de contratação'), items: const [DropdownMenuItem(value: 'por_servico', child: Text('Por serviço ou atendimento')), DropdownMenuItem(value: 'por_hora', child: Text('Por hora ou diária')), DropdownMenuItem(value: 'recorrente', child: Text('Contrato recorrente')), DropdownMenuItem(value: 'por_etapa', child: Text('Por obra ou etapa'))], onChanged: (v) { if (v != null) _draft.hiringModel = v; }),
+    const SizedBox(height: 18), const Text('Atividades secundárias', style: TextStyle(fontWeight: FontWeight.w600)), const SizedBox(height: 8),
+    Wrap(spacing: 8, runSpacing: 8, children: [
+      for (final activity in const {'atendimentos': 'Atendimentos', 'contratos': 'Contratos', 'obras': 'Obras', 'produtos': 'Produtos'}.entries)
+        FilterChip(label: Text(activity.value), selected: _draft.secondaryActivities.contains(activity.key), onSelected: (selected) => setState(() { selected ? _draft.secondaryActivities.add(activity.key) : _draft.secondaryActivities.remove(activity.key); })),
+    ]),
+    const SizedBox(height: 8), const Text('Os módulos exibidos podem variar conforme seu plano e suas permissões.', style: TextStyle(fontSize: 12, color: Color(0xFF687269))),
+  ]);
+
+  Widget _billing() => Column(children: [
+    DropdownButtonFormField<String>(initialValue: _draft.billingMode, decoration: const InputDecoration(labelText: 'Como você cobra?'), items: const [DropdownMenuItem(value: 'servico', child: Text('Por serviço')), DropdownMenuItem(value: 'hora', child: Text('Por hora')), DropdownMenuItem(value: 'diaria', child: Text('Por diária')), DropdownMenuItem(value: 'unidade', child: Text('Por unidade')), DropdownMenuItem(value: 'metro_quadrado', child: Text('Por m²')), DropdownMenuItem(value: 'metro', child: Text('Por metro')), DropdownMenuItem(value: 'etapa', child: Text('Por etapa')), DropdownMenuItem(value: 'comissao', child: Text('Por comissão')), DropdownMenuItem(value: 'mensalidade', child: Text('Mensalidade'))], onChanged: (v) { if (v != null) _draft.billingMode = v; }),
+    const SizedBox(height: 16), Row(children: [Expanded(child: TextFormField(controller: _field('defaultAmount'), keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Valor padrão', prefixText: 'R\$ '))), const SizedBox(width: 12), Expanded(child: DropdownButtonFormField<String>(initialValue: _draft.billingPeriod, decoration: const InputDecoration(labelText: 'Periodicidade'), items: const [DropdownMenuItem(value: 'avulso', child: Text('Avulso')), DropdownMenuItem(value: 'semanal', child: Text('Semanal')), DropdownMenuItem(value: 'quinzenal', child: Text('Quinzenal')), DropdownMenuItem(value: 'mensal', child: Text('Mensal'))], onChanged: (v) { if (v != null) _draft.billingPeriod = v; }))]),
+  ]);
+
+  Widget _fiscal() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    DropdownButtonFormField<String>(initialValue: _draft.fiscalRegime, decoration: const InputDecoration(labelText: 'Regime tributário'), items: const [DropdownMenuItem(value: 'nao_sei', child: Text('Ainda não sei')), DropdownMenuItem(value: 'mei', child: Text('MEI')), DropdownMenuItem(value: 'simples', child: Text('Simples Nacional')), DropdownMenuItem(value: 'presumido', child: Text('Lucro Presumido')), DropdownMenuItem(value: 'real', child: Text('Lucro Real'))], onChanged: (v) { if (v != null) _draft.fiscalRegime = v; }),
+    const SizedBox(height: 14), TextFormField(controller: _field('municipality'), textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Município de emissão', prefixIcon: Icon(Icons.location_city_outlined))),
+    const SizedBox(height: 10), SwitchListTile(value: _draft.fiscalEnabled, contentPadding: EdgeInsets.zero, title: const Text('Já tenho habilitação fiscal'), subtitle: const Text('A emissão segue bloqueada até a validação do provedor.'), onChanged: (v) => setState(() => _draft.fiscalEnabled = v)),
+    const _InfoBox(text: 'Você pode pular a conexão e revisar isso com seu contador depois.', error: false),
+  ]);
+
+  Widget _demo() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    const _InfoBox(text: 'Prévia de demonstração: estes dados não criam cobrança nem nota fiscal.', error: false), const SizedBox(height: 16),
+    TextFormField(controller: _field('demoClient'), decoration: const InputDecoration(labelText: 'Cliente fictício', prefixIcon: Icon(Icons.person_outline))), const SizedBox(height: 12),
+    TextFormField(controller: _field('demoService'), decoration: const InputDecoration(labelText: 'Serviço de demonstração', prefixIcon: Icon(Icons.handyman_outlined))), const SizedBox(height: 12),
+    TextFormField(controller: _field('demoValue'), keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Valor de demonstração', prefixText: 'R\$ ')), const SizedBox(height: 16),
+    _ReviewLine(label: 'Empresa', value: _draft.name), _ReviewLine(label: 'Segmento', value: _draft.segment), _ReviewLine(label: 'Cobrança', value: _draft.billingMode.replaceAll('_', ' ')), _ReviewLine(label: 'Fiscal', value: _draft.fiscalRegime == 'nao_sei' ? 'A revisar com contador' : _draft.fiscalRegime),
+  ]);
+}
+
+class _ReviewLine extends StatelessWidget {
+  const _ReviewLine({required this.label, required this.value}); final String label; final String value;
+  @override Widget build(BuildContext context) => Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Row(children: [SizedBox(width: 100, child: Text(label, style: const TextStyle(color: Color(0xFF687269)))), Expanded(child: Text(value, style: const TextStyle(fontWeight: FontWeight.w600)))]));
+}
+class _InfoBox extends StatelessWidget {
+  const _InfoBox({required this.text, required this.error}); final String text; final bool error;
+  @override Widget build(BuildContext context) => Container(padding: const EdgeInsets.all(13), decoration: BoxDecoration(color: error ? const Color(0xFFFFF0EF) : const Color(0xFFEAF1E9), borderRadius: BorderRadius.circular(10)), child: Row(children: [Icon(error ? Icons.error_outline : Icons.info_outline, color: error ? AppTheme.danger : AppTheme.moss, size: 19), const SizedBox(width: 8), Expanded(child: Text(text, style: TextStyle(color: error ? AppTheme.danger : AppTheme.moss, height: 1.4)))]));
 }
