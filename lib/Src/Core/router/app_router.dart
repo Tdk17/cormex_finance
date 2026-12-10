@@ -4,8 +4,10 @@ import '../../Features/auth/presentation/login_page.dart';
 import '../../Features/dashboard/presentation/dashboard_page.dart';
 import '../../Features/onboarding/presentation/onboarding_page.dart';
 import '../../Features/workspace/presentation/app_shell.dart';
+import '../../Features/shared/presentation/remote_module_page.dart';
 import '../auth/auth_repository.dart';
 import '../auth/session.dart';
+import '../api/endpoints.dart';
 
 class AppRouter {
   AppRouter(this._auth) {
@@ -34,10 +36,10 @@ class AppRouter {
           builder: (context, state, child) => AppShell(path: state.matchedLocation, child: child, onLogout: _logout),
           routes: [
             GoRoute(path: '/dashboard', builder: (context, state) => const DashboardPage()),
-            GoRoute(path: '/agenda', builder: (context, state) => const ModulePage(title: 'Agenda', subtitle: 'Agendamentos e atendimentos', icon: Icons.calendar_month_outlined)),
-            GoRoute(path: '/caixa', builder: (context, state) => const ModulePage(title: 'Meu caixa', subtitle: 'Entradas, despesas e recebíveis', icon: Icons.account_balance_wallet_outlined)),
-            GoRoute(path: '/notas', builder: (context, state) => const ModulePage(title: 'Notas fiscais', subtitle: 'Emissão disponível após habilitação fiscal', icon: Icons.receipt_long_outlined)),
-            GoRoute(path: '/agentes', builder: (context, state) => const ModulePage(title: 'Central de agentes', subtitle: 'Automações determinísticas e aprovações', icon: Icons.auto_awesome_outlined)),
+            GoRoute(path: '/agenda', builder: (context, state) => const RemoteModulePage(title: 'Agenda', subtitle: 'Agendamentos e atendimentos', icon: Icons.calendar_month_outlined, endpoint: Endpoints.appointmentsList)),
+            GoRoute(path: '/caixa', builder: (context, state) => const RemoteModulePage(title: 'Meu caixa', subtitle: 'Entradas, despesas e recebíveis', icon: Icons.account_balance_wallet_outlined, endpoint: Endpoints.cashSummary)),
+            GoRoute(path: '/notas', builder: (context, state) => const RemoteModulePage(title: 'Notas fiscais', subtitle: 'Documentos fiscais emitidos e habilitados', icon: Icons.receipt_long_outlined, endpoint: Endpoints.invoicesList)),
+            GoRoute(path: '/agentes', builder: (context, state) => const RemoteModulePage(title: 'Central de agentes', subtitle: 'Automações determinísticas e aprovações', icon: Icons.auto_awesome_outlined, endpoint: Endpoints.agentStatus)),
             GoRoute(path: '/clientes', builder: (context, state) => const ModulePage(title: 'Clientes', subtitle: 'Cadastro e histórico da empresa', icon: Icons.people_outline)),
             GoRoute(path: '/ajuda', builder: (context, state) => const ModulePage(title: 'Central de ajuda', subtitle: 'Orientações por segmento e versão', icon: Icons.help_outline)),
             GoRoute(path: '/assinatura', builder: (context, state) => const ModulePage(title: 'Assinatura', subtitle: 'Plano, vigência e cobranças', icon: Icons.credit_card_outlined)),
