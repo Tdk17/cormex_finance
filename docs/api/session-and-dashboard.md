@@ -6,6 +6,8 @@ O navegador conversa com o BFF da mesma origem em `/api`. O BFF mantém o token 
 
 | Método e caminho | Corpo | Resultado |
 |---|---|---|
+| POST `/api/auth/signup` | `name`, `email`, `password`, `termsAccepted`, `termsVersion` | Aceite neutro e confirmação de e-mail, sem criar sessão |
+| POST `/api/auth/recover` | `email` | Resposta neutra; envia instruções se a conta existir |
 | POST `/api/auth/login` | `email`, `password` | Cookie de sessão e `{ userId, displayName, companyId, companyName }` |
 | GET `/api/auth/me` | — | Sessão e membership/empresa autorizada |
 | POST `/api/auth/logout` | — | Revoga sessão Parse e limpa cookie |
