@@ -21,4 +21,4 @@ Não inclua Master Key, segredos de provedores, tokens, source maps ou credencia
 
 ## Escopo desta base
 
-Login, onboarding inicial, shell responsivo, dashboard vazio seguro e rotas-base para agenda, caixa, notas, agentes, clientes, ajuda e assinatura. Os fluxos detalhados do catálogo UI-001 a UI-102 devem ser implementados em etapas contra os contratos do backend. Emissão fiscal, pagamentos e comunicação externa não são simulados como concluídos.
+Login, onboarding persistido, shell responsivo, dashboard conectado e telas de consulta para agenda, caixa, notas e agentes. Clientes, ajuda e assinatura já têm rotas-base. Os fluxos detalhados do catálogo UI-001 a UI-102 ainda precisam ser desenvolvidos em etapas contra os contratos do backend. Emissão fiscal, pagamentos e comunicação externa não são simulados como concluídos.
