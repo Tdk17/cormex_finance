@@ -51,3 +51,12 @@ Os arquivos "Documentação — Split Payment (Piraci Oliveira)" e "Escopo v1 �
 ### Estado implementado e critérios
 O menu Tributos solicita ao backend o guia fiscal versão 2026-12-11.1 conforme perfil declarado. O retorno é somente orientação e fontes. Sem seed, dados fictícios, cálculo, emissão, pagamento ou alteração de regime. Requer conexão real ao BFF e Parse; sem conexão, exibirá erro recuperável, não informação operacional inventada.
 Antes de disponibilizar a apuração: catálogo imutável de regras com publicação/revogação/vigência e jurisdição; classificação da operação; credenciais e outorga por empresa; sincronização incremental com cursor; autorização e trilha de auditoria; verificação contábil e testes de homologação. O split depende de PSP habilitado; RAD e DARF dependem de serviço autorizado. Nenhuma função de transmissão ou pagamento é habilitada neste incremento.
+
+
+## Referência complementar recebida em 11/12/2026
+
+O arquivo “Reforma Tributária 2027” foi recebido como material de pesquisa e visão de produto. Ele amplia a cobertura para perfis e regimes, cronograma, documentos fiscais, CBS/IBS, Simples/MEI, regimes diferenciados, crédito, split payment e RAD. O próprio material declara limitações: algumas normas não foram lidas integralmente, há dados secundários e interpretações atribuídas a criadores, e existem pontos pendentes de confirmação.
+
+**Uso no produto:** não copiar para código alíquotas, datas, limites ou obrigações que o próprio documento classifica como secundários/pendentes. Cada regra implementável deve apontar para ato primário vigente, jurisdição, perfil e intervalo de vigência, com revisão técnica-contábil. Enquanto essa validação não existir, a tela permanece informativa e não confirma imposto, crédito, enquadramento, emissão, apuração ou pagamento. A regra de não criar dados fictícios permanece.
+
+**Limite da referência:** o arquivo separado `fontes-reforma-2027.json` mencionado no texto não foi anexado junto com o documento; a contagem de fontes declarada nele não foi auditada neste incremento.
