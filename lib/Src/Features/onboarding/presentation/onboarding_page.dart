@@ -9,15 +9,16 @@ import '../../../Core/di/service_locator.dart';
 
 class OnboardingDraft {
   String name = '', taxId = '', legalName = '', postalCode = '', municipality = '';
-  String segment = 'beleza', hiringModel = 'por_servico', billingMode = 'servico', billingPeriod = 'mensal';
-  String defaultAmount = '', fiscalRegime = 'nao_sei', demoClient = '', demoService = '', demoValue = '';
+  String taxpayerProfile = 'nao_sei', activityDescription = '';
+  String segment = 'outros', hiringModel = 'por_servico', billingMode = 'servico', billingPeriod = 'mensal';
+  String defaultAmount = '', fiscalRegime = 'nao_sei';
   final Set<String> secondaryActivities = {};
   bool fiscalEnabled = false;
 
   Map<String, dynamic> toApi() {
     final parsed = double.tryParse(defaultAmount.replaceAll('.', '').replaceAll(',', '.'));
     return {
-      'name': name.trim(), 'segment': segment, 'taxId': _digits(taxId), 'legalName': legalName.trim(),
+      'name': name.trim(), 'segment': segment, 'activityDescription': activityDescription.trim(), 'taxpayerProfile': taxpayerProfile, 'taxId': taxId.trim().toUpperCase().replaceAll(RegExp(r'[.\s/\-]'), ''), 'legalName': legalName.trim(),
       'postalCode': _digits(postalCode), 'municipality': municipality.trim(), 'hiringModel': hiringModel,
       'billingMode': billingMode, 'billingPeriod': billingPeriod,
       'defaultAmountCents': parsed == null ? 0 : (parsed * 100).round(),
@@ -46,16 +47,16 @@ class _OnboardingPageState extends State<OnboardingPage> {
   final Map<String, TextEditingController> _fields = {};
   bool _saving = false;
   String? _error;
-  static const _titles = ['Sua empresa', 'Sua atividade', 'Como você recebe', 'Configuração fiscal', 'Seu primeiro registro'];
-  static const _subtitles = ['Conte para a gente o básico. Você pode completar os dados depois.', 'Escolha um modelo que combine com seu trabalho.', 'Defina como costuma cobrar pelos seus serviços.', 'Configure a parte fiscal ou deixe para revisar com seu contador.', 'Confira uma prévia segura antes de abrir seu espaço de trabalho.'];
+  static const _titles = ['Seu cadastro', 'Sua atividade', 'Como você recebe', 'Configuração fiscal', 'Revisar cadastro'];
+  static const _subtitles = ['Conte para a gente o básico. Você pode completar os dados depois.', 'Escolha um modelo que combine com seu trabalho.', 'Defina como costuma cobrar pelos seus serviços.', 'Configure a parte fiscal ou deixe para revisar com seu contador.', 'Confirme seus dados reais antes de abrir seu espaço de trabalho.'];
 
   @override
   void initState() {
     super.initState();
     for (final entry in {
       'name': _draft.name, 'taxId': _draft.taxId, 'legalName': _draft.legalName, 'postalCode': _draft.postalCode,
-      'municipality': _draft.municipality, 'defaultAmount': _draft.defaultAmount, 'demoClient': _draft.demoClient,
-      'demoService': _draft.demoService, 'demoValue': _draft.demoValue,
+      'municipality': _draft.municipality, 'defaultAmount': _draft.defaultAmount,
+      'activityDescription': _draft.activityDescription,
     }.entries) { _fields[entry.key] = TextEditingController(text: entry.value); }
   }
 
@@ -66,12 +67,11 @@ class _OnboardingPageState extends State<OnboardingPage> {
   void _read() {
     _draft.name = _field('name').text; _draft.taxId = _field('taxId').text; _draft.legalName = _field('legalName').text;
     _draft.postalCode = _field('postalCode').text; _draft.municipality = _field('municipality').text;
-    _draft.defaultAmount = _field('defaultAmount').text; _draft.demoClient = _field('demoClient').text;
-    _draft.demoService = _field('demoService').text; _draft.demoValue = _field('demoValue').text;
+    _draft.defaultAmount = _field('defaultAmount').text; _draft.activityDescription = _field('activityDescription').text;
   }
 
   void _next() {
-    if (_step == 0 && !(_formKey.currentState?.validate() ?? false)) return;
+    if (!(_formKey.currentState?.validate() ?? false)) return;
     _read();
     if (_step < 4) { context.go(OnboardingPage.routePaths[_step + 1], extra: _draft); } else { _create(); }
   }
@@ -114,18 +114,20 @@ class _OnboardingPageState extends State<OnboardingPage> {
         )))),
       );
 
-  Widget _content() => switch (_step) { 0 => _company(), 1 => _activity(), 2 => _billing(), 3 => _fiscal(), _ => _demo() };
+  Widget _content() => switch (_step) { 0 => _company(), 1 => _activity(), 2 => _billing(), 3 => _fiscal(), _ => _review() };
 
   Widget _company() => Column(children: [
-    TextFormField(controller: _field('name'), textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Nome da empresa *', prefixIcon: Icon(Icons.business_outlined)), validator: (v) => v == null || v.trim().length < 2 ? 'Informe o nome da empresa.' : null),
-    const SizedBox(height: 14), TextFormField(controller: _field('taxId'), keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'CNPJ', hintText: 'Opcional nesta etapa', prefixIcon: Icon(Icons.badge_outlined)), validator: (v) { final n = (v ?? '').replaceAll(RegExp(r'\D'), ''); return n.isNotEmpty && n.length != 14 ? 'Informe o CNPJ com 14 dígitos.' : null; }),
+    TextFormField(controller: _field('name'), textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Seu nome ou nome do negócio *', prefixIcon: Icon(Icons.business_outlined)), validator: (v) => v == null || v.trim().length < 2 ? 'Informe o nome do negócio ou o seu nome.' : null),
+    const SizedBox(height: 14), DropdownButtonFormField<String>(initialValue: _draft.taxpayerProfile, isExpanded: true, decoration: const InputDecoration(labelText: 'Como você trabalha?'), items: const [DropdownMenuItem(value: 'nao_sei', child: Text('Ainda não sei')), DropdownMenuItem(value: 'pessoa_fisica', child: Text('Pessoa física / autônomo')), DropdownMenuItem(value: 'nanoempreendedor', child: Text('Nanoempreendedor (a confirmar)')), DropdownMenuItem(value: 'pessoa_fisica_cnpj', child: Text('Pessoa física com CNPJ')), DropdownMenuItem(value: 'mei', child: Text('MEI')), DropdownMenuItem(value: 'empresa', child: Text('Empresa'))], onChanged: (v) { if (v != null) setState(() => _draft.taxpayerProfile = v); }),
+    const SizedBox(height: 14), TextFormField(controller: _field('taxId'), textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'CPF ou CNPJ', hintText: 'Opcional nesta etapa', prefixIcon: Icon(Icons.badge_outlined)), validator: (v) { final n = (v ?? '').trim().toUpperCase().replaceAll(RegExp(r'[.\s/\-]'), ''); if (n.isEmpty) return null; if (!RegExp(r'^(\d{11}|[A-Z0-9]{12}\d{2})$').hasMatch(n)) return 'Informe CPF ou CNPJ no formato correto.'; if (const ['mei', 'empresa', 'pessoa_fisica_cnpj'].contains(_draft.taxpayerProfile) && n.length != 14) return 'Informe o CNPJ ou deixe em branco.'; if (_draft.taxpayerProfile == 'pessoa_fisica' && n.length == 14) return 'Selecione pessoa física com CNPJ.'; return null; }),
     const SizedBox(height: 14), TextFormField(controller: _field('legalName'), textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Razão social', prefixIcon: Icon(Icons.article_outlined))),
     const SizedBox(height: 14), Row(children: [Expanded(child: TextFormField(controller: _field('postalCode'), keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'CEP', prefixIcon: Icon(Icons.markunread_mailbox_outlined)))), const SizedBox(width: 12), Expanded(flex: 2, child: TextFormField(controller: _field('municipality'), textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Município *', prefixIcon: Icon(Icons.location_city_outlined)), validator: (v) => v == null || v.trim().length < 2 ? 'Informe o município.' : null))]),
   ]);
 
   Widget _activity() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-    DropdownButtonFormField<String>(initialValue: _draft.segment, decoration: const InputDecoration(labelText: 'Segmento principal'), items: const [DropdownMenuItem(value: 'beleza', child: Text('Beleza e estética')), DropdownMenuItem(value: 'barbearia', child: Text('Barbearia')), DropdownMenuItem(value: 'jardinagem', child: Text('Jardinagem e paisagismo')), DropdownMenuItem(value: 'construcao', child: Text('Construção e serviços'))], onChanged: (v) { if (v != null) _draft.segment = v; }),
-    const SizedBox(height: 16), DropdownButtonFormField<String>(initialValue: _draft.hiringModel, decoration: const InputDecoration(labelText: 'Modelo de contratação'), items: const [DropdownMenuItem(value: 'por_servico', child: Text('Por serviço ou atendimento')), DropdownMenuItem(value: 'por_hora', child: Text('Por hora ou diária')), DropdownMenuItem(value: 'recorrente', child: Text('Contrato recorrente')), DropdownMenuItem(value: 'por_etapa', child: Text('Por obra ou etapa'))], onChanged: (v) { if (v != null) _draft.hiringModel = v; }),
+    DropdownButtonFormField<String>(initialValue: _draft.segment, isExpanded: true, decoration: const InputDecoration(labelText: 'Segmento principal'), items: const [DropdownMenuItem(value: 'beleza', child: Text('Beleza e estética')), DropdownMenuItem(value: 'barbearia', child: Text('Barbearia')), DropdownMenuItem(value: 'jardinagem', child: Text('Jardinagem e paisagismo')), DropdownMenuItem(value: 'construcao', child: Text('Construção e serviços')), DropdownMenuItem(value: 'comercio_ambulante', child: Text('Comércio ambulante')), DropdownMenuItem(value: 'alimentacao', child: Text('Alimentação')), DropdownMenuItem(value: 'varejo', child: Text('Comércio e varejo')), DropdownMenuItem(value: 'servicos_gerais', child: Text('Serviços gerais')), DropdownMenuItem(value: 'tecnologia', child: Text('Tecnologia e serviços digitais')), DropdownMenuItem(value: 'transporte', child: Text('Transporte e entregas')), DropdownMenuItem(value: 'educacao', child: Text('Educação')), DropdownMenuItem(value: 'saude', child: Text('Saúde e bem-estar')), DropdownMenuItem(value: 'rural', child: Text('Atividade rural')), DropdownMenuItem(value: 'artesanato', child: Text('Artesanato')), DropdownMenuItem(value: 'outros', child: Text('Outra atividade'))], onChanged: (v) { if (v != null) setState(() => _draft.segment = v); }),
+    const SizedBox(height: 14), TextFormField(controller: _field('activityDescription'), maxLength: 160, decoration: const InputDecoration(labelText: 'Qual é sua atividade?', hintText: 'Descreva o trabalho que realiza'), validator: (v) => _draft.segment == 'outros' && (v ?? '').trim().length < 2 ? 'Descreva sua atividade.' : null),
+    const SizedBox(height: 16), DropdownButtonFormField<String>(initialValue: _draft.hiringModel, decoration: const InputDecoration(labelText: 'Modelo de contratação'), items: const [DropdownMenuItem(value: 'por_servico', child: Text('Por serviço ou atendimento')), DropdownMenuItem(value: 'por_hora', child: Text('Por hora ou diária')), DropdownMenuItem(value: 'recorrente', child: Text('Contrato recorrente')), DropdownMenuItem(value: 'por_etapa', child: Text('Por obra ou etapa')), DropdownMenuItem(value: 'por_venda', child: Text('Por venda de produto'))], onChanged: (v) { if (v != null) _draft.hiringModel = v; }),
     const SizedBox(height: 18), const Text('Atividades secundárias', style: TextStyle(fontWeight: FontWeight.w600)), const SizedBox(height: 8),
     Wrap(spacing: 8, runSpacing: 8, children: [
       for (final activity in const {'atendimentos': 'Atendimentos', 'contratos': 'Contratos', 'obras': 'Obras', 'produtos': 'Produtos'}.entries)
@@ -146,12 +148,15 @@ class _OnboardingPageState extends State<OnboardingPage> {
     const _InfoBox(text: 'Você pode pular a conexão e revisar isso com seu contador depois.', error: false),
   ]);
 
-  Widget _demo() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-    const _InfoBox(text: 'Prévia de demonstração: estes dados não criam cobrança nem nota fiscal.', error: false), const SizedBox(height: 16),
-    TextFormField(controller: _field('demoClient'), decoration: const InputDecoration(labelText: 'Cliente fictício', prefixIcon: Icon(Icons.person_outline))), const SizedBox(height: 12),
-    TextFormField(controller: _field('demoService'), decoration: const InputDecoration(labelText: 'Serviço de demonstração', prefixIcon: Icon(Icons.handyman_outlined))), const SizedBox(height: 12),
-    TextFormField(controller: _field('demoValue'), keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Valor de demonstração', prefixText: 'R\$ ')), const SizedBox(height: 16),
-    _ReviewLine(label: 'Empresa', value: _draft.name), _ReviewLine(label: 'Segmento', value: _draft.segment), _ReviewLine(label: 'Cobrança', value: _draft.billingMode.replaceAll('_', ' ')), _ReviewLine(label: 'Fiscal', value: _draft.fiscalRegime == 'nao_sei' ? 'A revisar com contador' : _draft.fiscalRegime),
+  Widget _review() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    const _InfoBox(text: 'Revise seus dados reais. O espaço será aberto sem clientes, vendas, notas ou outros registros pré-carregados.', error: false),
+    const SizedBox(height: 16),
+    _ReviewLine(label: 'Nome', value: _draft.name),
+    _ReviewLine(label: 'Perfil', value: _draft.taxpayerProfile.replaceAll('_', ' ')),
+    _ReviewLine(label: 'Segmento', value: _draft.segment.replaceAll('_', ' ')),
+    if (_draft.activityDescription.isNotEmpty) _ReviewLine(label: 'Atividade', value: _draft.activityDescription),
+    _ReviewLine(label: 'Cobrança', value: _draft.billingMode.replaceAll('_', ' ')),
+    _ReviewLine(label: 'Fiscal', value: _draft.fiscalRegime == 'nao_sei' ? 'A revisar com contador' : _draft.fiscalRegime),
   ]);
 }
 
