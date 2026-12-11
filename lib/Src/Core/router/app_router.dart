@@ -4,6 +4,7 @@ import '../../Features/auth/presentation/login_page.dart';
 import '../../Features/auth/presentation/recovery_page.dart';
 import '../../Features/auth/presentation/registration_page.dart';
 import '../../Features/dashboard/presentation/dashboard_page.dart';
+import '../../Features/fiscal/presentation/fiscal_guide_page.dart';
 import '../../Features/onboarding/presentation/onboarding_page.dart';
 import '../../Features/shared/presentation/remote_module_page.dart';
 import '../../Features/workspace/presentation/app_shell.dart';
@@ -68,6 +69,7 @@ class AppRouter {
             GoRoute(path: '/agenda', builder: (context, state) => const RemoteModulePage(title: 'Agenda', subtitle: 'Agendamentos e atendimentos', icon: Icons.calendar_month_outlined, endpoint: Endpoints.appointmentsList)),
             GoRoute(path: '/caixa', builder: (context, state) => const RemoteModulePage(title: 'Meu caixa', subtitle: 'Entradas, despesas e recebíveis', icon: Icons.account_balance_wallet_outlined, endpoint: Endpoints.cashSummary)),
             GoRoute(path: '/notas', builder: (context, state) => const RemoteModulePage(title: 'Notas fiscais', subtitle: 'Documentos fiscais emitidos e habilitados', icon: Icons.receipt_long_outlined, endpoint: Endpoints.invoicesList)),
+            GoRoute(path: '/tributos', builder: (context, state) => const FiscalGuidePage()),
             GoRoute(path: '/agentes', builder: (context, state) => const RemoteModulePage(title: 'Central de agentes', subtitle: 'Automações determinísticas e aprovações', icon: Icons.auto_awesome_outlined, endpoint: Endpoints.agentStatus)),
             GoRoute(path: '/clientes', builder: (context, state) => const ModulePage(title: 'Clientes', subtitle: 'Cadastro e histórico da empresa', icon: Icons.people_outline)),
             GoRoute(path: '/ajuda', builder: (context, state) => const ModulePage(title: 'Central de ajuda', subtitle: 'Orientações por segmento e versão', icon: Icons.help_outline)),

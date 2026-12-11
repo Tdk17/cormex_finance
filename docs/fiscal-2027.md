@@ -21,3 +21,33 @@ Atualização de requisitos de 11/12/2026. A implementação inicial captura o p
 
 ## Bloqueios de emissão
 Provedor fiscal e credenciais reais, adesão/autorizações do emissor, classificação de operação e regra oficial vigente, homologação e revisão de segurança. Não usar valores simulados como imposto confirmado nem retornar sucesso fiscal sem protocolo do provedor.
+
+## Revisão das duas referências recebidas em 11/12/2026
+Os arquivos "Documentação — Split Payment (Piraci Oliveira)" e "Escopo v1 — Sistema Split Payment 2027" são referência editorial e de produto, não fonte normativa. O primeiro explicita que é síntese de vídeos sem transcrição literal e que as previsões mudaram. O segundo foi ampliado para pessoas físicas, nanoempreendedores, MEI e empresas, conforme direção do produto.
+
+| Requisito | Correção / decisão |
+|---|---|
+| Split obrigatório em janeiro de 2027 (ou promessa de ausência até 2028) | Não fixar datas universais com base em vídeos; LC 214, arts. 31–35, prevê regulamentação gradual. Comunicado RFB de 30/09/2026 indica testes controlados com PSPs a partir de 15/10/2026. |
+| RAD ativado pela desconfiança do fornecedor | Art. 36: possibilidade para adquirente no regime regular quando o pagamento não admite segregação; observar condições e autorização, não é gatilho subjetivo. |
+| Crédito automático na emissão ou no pagamento | Registrar documento, extinção do débito, status de crédito e regra vigente separadamente. Não conceder crédito apenas porque existe XML ou pagamento. |
+| IBS/CBS obrigatórios para toda nota em 01/08/2026 | Cronograma escalonado por documento, categoria e regime; Ato Conjunto 4/2026 alterado pelo 7/2026. |
+| Prazos fixos de apuração 15/30 | Não universalizar: calendário por perfil/período, apuração assistida e ajustes; conferir Decreto 12.955 e atos vigentes. |
+| Crédito presumido de estoques | Elegibilidade legal, inventário real de abertura em 01/01/2027, documentação, histórico de créditos, conferência profissional. Não atribuir crédito genérico por setor. |
+| Simulador híbrido | Comparar apenas dados informados e regras versionadas, com hipótese identificada; não recomendar mudança automaticamente. Bloqueado até validação técnico-contábil. |
+| API RAD/CBS | Documentação assíncrona real; consultas incrementais, autorização por contribuinte/procurador, token OAuth2, consulta de situação e download. Não confiar em webhook sem assinatura: usar sinal como notificação, verificar pelo endpoint autenticado. Confirmar disponibilidade por operação e ambiente antes de ativação. |
+| Vendas parceladas | Separar fato gerador, vencimento e liquidação de cada parcela; art. 34 prevê segregação proporcional na liquidação quando aplicável. Não presumir que pagamento extingue todo débito. |
+
+### Fontes verificadas nesta revisão
+- law: https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp214compilado.htm
+- schedule: https://www.gov.br/receitafederal/pt-br/acesso-a-informacao/acoes-e-programas/reforma-tributaria-do-consumo/orientacoes-da-reforma-tributaria/cronograma
+- person: https://www.gov.br/receitafederal/pt-br/acesso-a-informacao/acoes-e-programas/programas-e-atividades/cnpj-da-pessoa-fisica/cnpj-da-pessoa-fisica/
+- mei: https://www.gov.br/fazenda/pt-br/assuntos/noticias/2026/agosto/cgsn-atualiza-regras-do-simples-nacional-para-adequacao-a-reforma-tributaria-do-consumo
+- cbs: https://docs.receitafederal.gov.br/apuracao-cbs/
+- pilot: https://www.gov.br/receitafederal/pt-br/assuntos/noticias/2026/setembro/comunicado-5
+- assessment: https://www.gov.br/secom/pt-br/acompanhe-a-secom/noticias/2026/11/reforma-tributaria-entenda-as-regras-que-passam-a-valer-a-partir-de-2027-3/
+- stock: https://www.gov.br/sped/pt-br/assuntos/escrituracoes-digitais/efd-contribuicoes/documentos-tecnicos/nota-tecnica-013_2026-alteracoes-efd-contribuicoes-para-rtc-2027.pdf
+- rad: https://www.gov.br/receitafederal/pt-br/assuntos/noticias/2026/novembro/virando-a-chave-para-a-reforma-tributaria-api-para-emissao-do-rad-ja-esta-disponivel
+
+### Estado implementado e critérios
+O menu Tributos solicita ao backend o guia fiscal versão 2026-12-11.1 conforme perfil declarado. O retorno é somente orientação e fontes. Sem seed, dados fictícios, cálculo, emissão, pagamento ou alteração de regime. Requer conexão real ao BFF e Parse; sem conexão, exibirá erro recuperável, não informação operacional inventada.
+Antes de disponibilizar a apuração: catálogo imutável de regras com publicação/revogação/vigência e jurisdição; classificação da operação; credenciais e outorga por empresa; sincronização incremental com cursor; autorização e trilha de auditoria; verificação contábil e testes de homologação. O split depende de PSP habilitado; RAD e DARF dependem de serviço autorizado. Nenhuma função de transmissão ou pagamento é habilitada neste incremento.

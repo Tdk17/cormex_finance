@@ -9,6 +9,7 @@ class AppShell extends StatelessWidget {
     (label: 'Agenda', path: '/agenda', icon: Icons.calendar_month_outlined),
     (label: 'Caixa', path: '/caixa', icon: Icons.account_balance_wallet_outlined),
     (label: 'Notas', path: '/notas', icon: Icons.receipt_long_outlined),
+    (label: 'Tributos', path: '/tributos', icon: Icons.calculate_outlined),
     (label: 'Agentes', path: '/agentes', icon: Icons.auto_awesome_outlined),
     (label: 'Clientes', path: '/clientes', icon: Icons.people_outline),
     (label: 'Ajuda', path: '/ajuda', icon: Icons.help_outline),
@@ -35,5 +36,5 @@ class AppShell extends StatelessWidget {
         ]));
       });
 
-  int _mobileIndex(String current) => switch (current) { '/caixa' => 1, '/notas' => 2, '/agentes' => 3, '/agenda' || '/clientes' || '/ajuda' || '/assinatura' => 4, _ => 0 };
+  int _mobileIndex(String current) => switch (current) { '/caixa' => 1, '/notas' => 2, '/agentes' => 3, '/tributos' || '/agenda' || '/clientes' || '/ajuda' || '/assinatura' => 4, _ => 0 };
 }
